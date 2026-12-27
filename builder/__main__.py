@@ -3,8 +3,23 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
+
+
+def play(folder: Path) -> int:
+    """Start the game a build left in `folder`; opens the window when there is none."""
+    for name in ("ThatsYou.exe", "ThatsYou.app"):
+        exe = folder / name
+        if exe.exists():
+            if exe.suffix == ".app":
+                subprocess.Popen(["open", str(exe)])
+            else:
+                subprocess.Popen([str(exe)], cwd=exe.parent)
+            return 0
+    from builder import gui
+    return gui.main()
 
 
 def main(argv=None) -> int:
@@ -14,6 +29,9 @@ def main(argv=None) -> int:
         return gui.main()
     if argv == ["--self-test"]:
         return self_test()
+    if argv[0].split("=", 1)[0] == "--play":
+        target = argv[0].split("=", 1)[1] if "=" in argv[0] else argv[1]
+        return play(Path(target).expanduser().resolve())
     from builder import steps
     ap = argparse.ArgumentParser(prog="builder", description=__doc__.splitlines()[0])
     ap.add_argument("--base", type=Path, required=True, help="PS4 base game: folder or .pkg")

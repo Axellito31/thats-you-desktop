@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "repo": "Axellito31/thats-you-desktop",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "That's You! for PS4 (a .pkg backup or its extracted folder)",
+      "formats": [{"type": "file", "extensions": ["pkg"]}, {"type": "folder"}]
+    },
+    {
+      "id": "update",
+      "label": "Its update (1.05)",
+      "role": "update",
+      "formats": [{"type": "file", "extensions": ["pkg"]}, {"type": "folder"}]
+    },
+    {
+      "id": "apk",
+      "label": "The That's You! app 1.6 APK (com.playstation.iwyk)",
+      "role": "other",
+      "help": "The phones take their look and translations from it",
+      "formats": [{"type": "file", "extensions": ["apk"]}]
+    }
+  ],
+  "prepare": {
+    "program": ["ThatsYou-Builder-Windows.exe", "That's You! Builder.app"],
+    "args": ["--base={input:game}", "--update={input:update}", "--apk={input:apk}", "--out={data}"],
+    "label": "Building the game from your copy (about an hour)",
+    "done": ["{data}/iwyk-net.json"]
+  },
+  "start": {
+    "program": ["ThatsYou-Builder-Windows.exe", "That's You! Builder.app"],
+    "args": ["--play={data}"],
+    "opens": "game"
+  }
+}

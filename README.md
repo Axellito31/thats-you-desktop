@@ -26,6 +26,13 @@
 > The game is not included. You need your own PS4 copy of That's You! (a backup of the game and its
 > update). The scripts here turn it into a game that runs on your computer.
 
+> [!NOTE]
+> **This fork** adds to [007hacky007's project](https://github.com/007hacky007/thats-you-desktop):
+> the **Extra voices** option (voice languages your copy lacks, taken from another release and
+> offered on the game's language screen), support for more package dumps, fixes for the Unity
+> licence check, and a fallback for networks where the router answers for `1.1.1.1` instead of
+> Cloudflare (some ISP boxes do, and the QR code never appeared there).
+
 ## What it is
 
 That's You! (2017) is a PlayLink party game for 2 to 6 players: everybody answers questions about each other on their phone, draws, takes silly photos and finds out what the others really think. It needed the "That's You!" phone app, which has disappeared from the app stores, so the game could no longer be played.
@@ -37,6 +44,7 @@ This project brings it back:
 - **Live camera effects** for selfies and photo rounds, as in the app.
 - **Plays on your home network.** The phones talk straight to the computer; nothing goes through the internet during a game.
 - **All locations, game modes and languages** of the PS4 version, voices and music included.
+- **A language missing its voices?** Give the builder another release under **Extra voices**: its voice banks join your game and the new languages appear on the language screen.
 
 | Who's the circus act? | The fairground |
 | --- | --- |
@@ -76,9 +84,9 @@ You build the game yourself from your own copy, with a small builder app. You ch
   <img src="screenshots/builder.png" width="600" alt="The builder app: choose your game and its update">
 </p>
 
-1. **Get your game files.** A backup of your PS4 copy of That's You! and its update, as folders or as decrypted backup `.pkg` files. Tested with the European release CUSA08389 and update 1.05; other regions may work but are untested.
+1. **Get your game files.** A backup of your PS4 copy of That's You! and its update, as folders or as `.pkg` files (decrypted backups, or ones keeping their original keys). Tested with the European release CUSA08389 and update 1.05; other regions may work but are untested.
 2. **Get the phone app.** The Android app's APK file, version 1.6 (`com.playstation.iwyk`). The phones take their look and translations from it; the builder's **Find it** button helps you search. If you really cannot get it, the builder can continue without it, but then the phones show a plain English-only page without the original art, and that mode is not really tested.
-3. **Install Unity Hub** from [unity.com/download](https://unity.com/download) and sign in to it with a free Unity account. The builder installs the right Unity version by itself.
+3. **Install Unity Hub 3.x** and sign in to it with a free Unity account — for Windows, [UnityHubSetup-3.22.6](https://public-cdn.cloud.unity3d.com/hub/prod/3.22.6/UnityHubSetup-3.22.6-x64.exe) works. Unity Hub 4 is an MSIX package the builder cannot see yet. The builder installs the right Unity version by itself.
 4. **Download the builder** from the [latest release](../../releases/latest): `ThatsYou-Builder-macOS.dmg` for a Mac, `ThatsYou-Builder-Windows.exe` for a PC.
    - Mac: open the DMG, drag the builder to Applications, then right-click it and choose **Open** the first time (it is not notarized).
    - Windows: if SmartScreen warns you, choose **More info** and then **Run anyway**.
