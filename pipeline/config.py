@@ -25,6 +25,8 @@ class Config:
     unity_editor: Path | None
     phone_page_url: str | None
     page_host: str = "url"  # "tunnel": the game hosts the page itself (default without phone_page_url)
+    remote_mode: bool = False        # phones join by a code through public signaling, not by LAN IP
+    remote_trackers: str = ""        # comma-separated ws(s) tracker URLs; "" = built-in defaults
 
 
 def _required_dir(data: dict, key: str) -> Path:
@@ -67,7 +69,9 @@ def load(path: Path | None = None) -> Config:
     host = data.get("page_host") or ("url" if url else "tunnel")
     if host not in ("url", "tunnel"):
         raise ConfigError("page_host", f"must be \"url\" or \"tunnel\", got {host!r}")
-    return Config(base, patch, apk, work, unity, url, host)
+    remote = bool(data.get("remote_mode"))
+    trackers = str(data.get("remote_trackers") or "")
+    return Config(base, patch, apk, work, unity, url, host, remote, trackers)
 
 
 def editor(c: Config) -> Path | None:

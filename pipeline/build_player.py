@@ -173,15 +173,17 @@ def write_net_config(c, out_dir: Path, log=print) -> None:
     """iwyk-net.json next to the app: the page address, or tunnel mode with the page beside it."""
     from pipeline import net_config, web_common
 
+    remote = getattr(c, "remote_mode", False)
+    trackers = getattr(c, "remote_trackers", "")
     if getattr(c, "page_host", "url") == "tunnel":
-        net_config.write(out_dir, None, page_host="tunnel")
+        net_config.write(out_dir, None, page_host="tunnel", remote_mode=remote, remote_trackers=trackers)
         install_page_host(out_dir, web_common.web_dist({"work_dir": str(c.work_dir)}), cloudflared_binary(c.work_dir), log)
         log(f"wrote {out_dir / net_config.FILE_NAME} (tunnel mode)")
         return
     if not c.phone_page_url:
         log("no phone_page_url in config/local.json: the game will show how to set it")
         return
-    net_config.write(out_dir, c.phone_page_url)
+    net_config.write(out_dir, c.phone_page_url, remote_mode=remote, remote_trackers=trackers)
     log(f"wrote {out_dir / net_config.FILE_NAME}")
 
 

@@ -45,6 +45,7 @@ class Choices:
     work: Path
     untested_ok: bool = False  # the player accepted an untested release of the game
     voices: Path | None = None  # another release to take missing voice languages from
+    remote: bool = False       # phones can also join by typing the code shown on the TV
 
 
 @dataclass
@@ -70,6 +71,8 @@ def write_config(c: Choices, base: Path | None = None, update: Path | None = Non
     """The pipeline's config for this build (instead of the repository's config/local.json)."""
     data = {"base_dump": str(base or c.base), "patch_dump": str(update or c.update), "work_dir": str(c.work),
             "page_host": "url" if page_url else "tunnel", "phone_page_url": page_url}
+    if c.remote:
+        data["remote_mode"] = True
     if c.apk:
         data["apk"] = str(c.apk)
     from pipeline import unity

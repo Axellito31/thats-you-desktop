@@ -201,6 +201,10 @@ class Window(QWidget):
         lay.addWidget(self._label("    " + t["host.tunnel.note"]))
         lay.addWidget(self.use_account)
         lay.addWidget(self._label("    " + t["host.account.note"]))
+        lay.addSpacing(8)
+        self.remote = QCheckBox(t["host.remote"])
+        lay.addWidget(self.remote)
+        lay.addWidget(self._label("    " + t["host.remote.note"]))
 
     def _page_unity(self, lay) -> None:
         t = self.t
@@ -366,7 +370,7 @@ class Window(QWidget):
                              apk=None if (self.no_apk.isChecked() and not self.apk_ok) else self.apk,
                              host="account" if self.use_account.isChecked() else "tunnel",
                              out=out, work=out / ".build", untested_ok=self.try_untested.isChecked(),
-                             voices=self.voices)
+                             voices=self.voices, remote=self.remote.isChecked())
 
     def start_build(self) -> None:
         c = self.choices()
