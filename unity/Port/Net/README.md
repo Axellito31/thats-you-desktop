@@ -114,6 +114,15 @@ relay is configured, so symmetric NATs / CGNAT can still refuse the connection.
 The DTLS certificate lives in `<Application.persistentDataPath>/iwyknet/dtls.pem` and is
 created on first start; keeping the file keeps the fingerprint stable across runs.
 
+### Join overlay keys
+
+On the join QR box (front end, or always visible after pressing `J`):
+
+| Key | Action |
+| --- | --- |
+| `J` | Show/hide the join overlay manually. |
+| `R` | Toggle remote-code mode on/off and persist it to the user `iwyk-net.json`; the engine restarts and connected phones are dropped. |
+
 ## Firewall
 
 The game listens on UDP (default 47000, all interfaces, IPv4). Phones must reach that port
