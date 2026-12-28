@@ -35,6 +35,7 @@ const DISCONNECT_POPUP = {
 };
 
 function paramsOf(o) {
+  if (typeof o.r === 'string' && o.r) return { r: o.r, t: o.r };
   return { h: o.h, p: Number(o.p), u: o.u, w: o.w, f: o.f, t: o.t };
 }
 
@@ -353,8 +354,21 @@ export function createGame(opts = {}) {
     setPopup(null);
   }
 
+  // Remote mode: join the room shown on the TV by typing its code.
+  function joinCode(code) {
+    const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.length < 8 || c.length > 64) {
+      log.warn('bad remote code length');
+      return false;
+    }
+    params = { r: c, t: c };
+    play();
+    return true;
+  }
+
   const actions = {
     play,
+    joinCode,
     reconnect: play,
     dismissPopup: () => setPopup(null),
     leave,

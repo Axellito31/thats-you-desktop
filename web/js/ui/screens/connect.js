@@ -72,10 +72,39 @@ export function mount(ctx, view) {
     });
   });
 
+  // Remote-code entry, shown when the page was opened without a QR link.
+  const codeInput = h('input', {
+    class: 'code-input', testid: 'connect-code', type: 'text',
+    attrs: { maxlength: '64', autocapitalize: 'characters', autocomplete: 'off', placeholder: t('port.codePlaceholder') },
+  });
+  const codeJoin = h('button', { class: 'btn btn-primary', testid: 'connect-code-join', type: 'button' });
+  const submitCode = () => {
+    if (tapping) return;
+    const code = codeInput.value.trim().toUpperCase();
+    if (!code || !ctx.game || !ctx.game.actions || !ctx.game.actions.joinCode(code)) {
+      help.textContent = t('port.codePrompt');
+      return;
+    }
+    tapping = true;
+    render();
+    Promise.resolve(playTapped(ctx)).catch((e) => {
+      if (ctx.log && ctx.log.error) ctx.log.error(`play: ${e && e.message ? e.message : e}`);
+    }).finally(() => {
+      tapping = false;
+      render();
+    });
+  };
+  codeJoin.addEventListener('click', submitCode);
+  codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitCode(); });
+  const codeBox = h('div', { class: 'connect-code' },
+    h('p', { class: 'help text', text: t('port.codePrompt') }),
+    codeInput, codeJoin);
+  codeJoin.textContent = t('port.codeJoin');
+
   el.appendChild(h('div', { class: 'stack center connect' },
     h('div', { class: 'brand-box' }, brand, subtitle),
     h('div', { class: 'connect-actions' }, play, spinner, status),
-    help));
+    help, codeBox));
 
   function render() {
     const l = connectLabels(state);
@@ -86,6 +115,9 @@ export function mount(ctx, view) {
     status.textContent = l.status ? t(l.status) : '';
     help.textContent = l.help ? t(l.help) : '';
     help.hidden = !l.help;
+    codeBox.hidden = state !== 'noparams';
+    codeInput.disabled = tapping;
+    codeJoin.disabled = tapping;
   }
 
   function update(v) {

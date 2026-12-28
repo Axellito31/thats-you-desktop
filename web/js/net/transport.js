@@ -5,6 +5,115 @@
 import { buildAnswer } from './sdp.js';
 import { nullLog } from '../util/log.js';
 
+// Remote-code mode: public WebTorrent trackers relay the SDP offer/answer,
+// then WebRTC connects phone and PC directly (full ICE with STUN).
+const REMOTE_TRACKERS = ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev'];
+const REMOTE_STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+
+function latin1(bytes) {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return s;
+}
+
+function randomId(prefix) {
+  const b = new Uint8Array(20);
+  globalThis.crypto.getRandomValues(b);
+  const p = new TextEncoder().encode(prefix);
+  b.set(p.slice(0, 20));
+  return latin1(b);
+}
+
+async function remoteInfoHash(code) {
+  const digest = await globalThis.crypto.subtle.digest('SHA-1', new TextEncoder().encode('iwyknet/remote/' + code));
+  return latin1(new Uint8Array(digest));
+}
+
+function gatherComplete(pc, ms = 6000) {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise((resolve) => {
+    const t = setTimeout(done, ms);
+    function done() {
+      clearTimeout(t);
+      pc.onicegatheringstatechange = null;
+      resolve();
+    }
+    pc.onicegatheringstatechange = () => {
+      if (pc.iceGatheringState === 'complete') done();
+    };
+  });
+}
+
+// Announces an offer on every tracker in parallel; resolves with the first
+// answer for offerId, rejects when every tracker failed or timeout hits.
+function announceOffer(trackers, infoHash, peerId, offerId, sdp, { log, timeoutMs = 20000, isCancelled }) {
+  return new Promise((resolve, reject) => {
+    let pending = trackers.length;
+    let settled = false;
+    const sockets = [];
+    const timer = setTimeout(() => fail(new Error('no answer from the game (code unknown or network blocked)')), timeoutMs);
+    function cleanup() {
+      clearTimeout(timer);
+      for (const ws of sockets) {
+        try { ws.close(); } catch { /* ignore */ }
+      }
+    }
+    function done(answerSdp) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(answerSdp);
+    }
+    function fail(err) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    }
+    function oneFailed() {
+      if (--pending === 0) fail(new Error('signaling unreachable (check the internet connection)'));
+    }
+    for (const url of trackers) {
+      let ws;
+      try {
+        ws = new WebSocket(url);
+      } catch {
+        oneFailed();
+        continue;
+      }
+      sockets.push(ws);
+      ws.onopen = () => {
+        try {
+          ws.send(JSON.stringify({
+            action: 'announce', info_hash: infoHash, peer_id: peerId,
+            uploaded: 0, downloaded: 0, left: 1, event: 'started', numwant: 5,
+            offers: [{ offer_id: offerId, offer: { type: 'offer', sdp } }],
+          }));
+        } catch (e) {
+          log.warn('tracker ' + url + ': ' + e.message);
+          try { ws.close(); } catch { /* ignore */ }
+          oneFailed();
+        }
+      };
+      ws.onerror = () => {};
+      ws.onclose = () => oneFailed();
+      ws.onmessage = (ev) => {
+        if (settled || (isCancelled && isCancelled())) return;
+        let m;
+        try { m = JSON.parse(ev.data); } catch { return; }
+        if (m['failure reason']) {
+          log.warn('tracker ' + url + ': ' + m['failure reason']);
+          return;
+        }
+        if (m.action === 'announce' && m.answer && m.answer.sdp && m.offer_id === offerId) {
+          done(m.answer.sdp);
+        }
+      };
+    }
+    if (trackers.length === 0) fail(new Error('no signaling configured'));
+  });
+}
+
 export function createRtcTransport(params, { log = nullLog } = {}) {
   let pc = null;
   let dc = null;
@@ -57,7 +166,8 @@ export function createRtcTransport(params, { log = nullLog } = {}) {
   async function open() {
     const RTC = globalThis.RTCPeerConnection;
     if (typeof RTC !== 'function') throw new Error('WebRTC is not available');
-    pc = new RTC({ iceServers: [] });
+    const remote = typeof params.r === 'string' && params.r.length > 0;
+    pc = new RTC({ iceServers: remote ? REMOTE_STUN : [] });
     dc = pc.createDataChannel('game', { negotiated: true, id: 0 });
     dc.binaryType = 'arraybuffer';
     const openPromise = new Promise((resolve, reject) => {
@@ -94,7 +204,22 @@ export function createRtcTransport(params, { log = nullLog } = {}) {
     pc.oniceconnectionstatechange = () => log.debug('ice ' + pc.iceConnectionState);
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    await pc.setRemoteDescription({ type: 'answer', sdp: buildAnswer(params, offer.sdp) });
+    let answerSdp;
+    if (remote) {
+      await gatherComplete(pc);
+      const infoHash = await remoteInfoHash(params.r);
+      const peerId = randomId('-IWYK-P-');
+      const offerId = randomId('-IWYK-O-');
+      if (closed) throw new Error('closed');
+      log.info('remote code ' + params.r + ': offer announced on ' + REMOTE_TRACKERS.length + ' tracker(s)');
+      answerSdp = await announceOffer(REMOTE_TRACKERS, infoHash, peerId, offerId, pc.localDescription.sdp, {
+        log, isCancelled: () => closed,
+      });
+      if (closed) throw new Error('closed');
+    } else {
+      answerSdp = buildAnswer(params, offer.sdp);
+    }
+    await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
     await openPromise;
   }
 

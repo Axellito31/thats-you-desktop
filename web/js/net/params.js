@@ -31,10 +31,20 @@ export function isIPv4(s) {
   return typeof s === 'string' && IPV4.test(s);
 }
 
-// Returns { h, p, u, w, f, t } (p a number) or null when anything is invalid.
+const CODE_CHARS = /^[A-Za-z0-9]{8,64}$/;
+
+// Returns { h, p, u, w, f, t } for a LAN QR, { r, t } for a remote-code
+// fragment "#r=<code>" (t = the code itself, used as the hello token),
+// or null when anything is invalid.
 export function parseJoinParams(hash) {
   const m = splitFragment(hash);
   if (!m) return null;
+  const r = m.get('r');
+  if (r !== undefined) {
+    if (typeof r !== 'string' || !CODE_CHARS.test(r)) return null;
+    const code = r.toUpperCase();
+    return { r: code, t: code };
+  }
   const h = m.get('h');
   const pStr = m.get('p');
   const u = m.get('u');
@@ -58,7 +68,9 @@ export function wantsDebug(hash) {
   return !!m && m.get('debug') === '1';
 }
 
-// Same game instance and same QR run: h, p, u and t equal.
+// Same game instance and same QR run: h, p, u and t equal (or same remote code).
 export function sameJoin(a, b) {
-  return !!a && !!b && a.h === b.h && Number(a.p) === Number(b.p) && a.u === b.u && a.t === b.t;
+  if (!a || !b) return false;
+  if (a.r !== undefined || b.r !== undefined) return a.r === b.r;
+  return a.h === b.h && Number(a.p) === Number(b.p) && a.u === b.u && a.t === b.t;
 }

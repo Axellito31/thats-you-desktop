@@ -60,6 +60,19 @@ test('fingerprintHex decodes base64url to uppercase hex pairs', () => {
   assert.equal(base64UrlDecode('A'), null);
 });
 
+test('parseJoinParams accepts a remote code and rejects bad ones', () => {
+  assert.deepEqual(parseJoinParams('#r=ABCD2345'), { r: 'ABCD2345', t: 'ABCD2345' });
+  assert.deepEqual(parseJoinParams('#r=abcd2345'), { r: 'ABCD2345', t: 'ABCD2345' });
+  assert.deepEqual(parseJoinParams('https://x.invalid/iwyk/#r=ABCD2345&debug=1'), { r: 'ABCD2345', t: 'ABCD2345' });
+  for (const bad of ['', '#r=', '#r=short', '#r=has space', '#r=a!b@c$d%', '#r=' + 'A'.repeat(65)]) {
+    assert.equal(parseJoinParams(bad), null, bad);
+  }
+  const a = parseJoinParams('#r=ABCD2345');
+  assert.ok(sameJoin(a, { r: 'ABCD2345', t: 'ABCD2345' }));
+  assert.ok(!sameJoin(a, { r: 'WXYZ9876' }));
+  assert.ok(!sameJoin(a, parseJoinParams(GOOD)));
+});
+
 const CHROME_OFFER = [
   'v=0', 'o=- 4611 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=extmap-allow-mixed',
   'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', 'a=ice-ufrag:x', 'a=ice-pwd:y',
