@@ -25,6 +25,7 @@ namespace PortNet
     public interface INetTransport
     {
         int Start(int udpPort, string lanIp, string certPath);  // IWYK_* result codes
+        int StartRemote(string trackersCsv, string certPath);   // remote-code mode (empty trackers = defaults)
         void Stop();
         void SetLogLevel(int level);
         bool Poll(out NetEvent ev);                             // false when empty; Data is a fresh array

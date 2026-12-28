@@ -98,6 +98,26 @@ namespace PortNet
             Current?.SetPageUrl(normalized);
         }
 
+        // Persists remote_mode in the user config file and restarts the engine with it.
+        // true: phones join by typing the code shown on the TV; false: LAN address in the QR.
+        public static void SetRemoteMode(bool on)
+        {
+            try
+            {
+                string path = UserConfigPath;
+                string json = NetConfig.SetKey(ReadText(path), NetConfig.KeyRemoteMode, on ? "true" : "false");
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, json, new UTF8Encoding(false));
+                Log.Info("remote_mode=" + (on ? "true" : "false") + " saved to " + path);
+            }
+            catch (Exception e)
+            {
+                Log.Error("cannot save remote_mode: " + e.Message);
+            }
+            if (Current != null)
+                StartEngine(Current); // reloads the merged config and restarts
+        }
+
         static string ReadText(string path)
         {
             try

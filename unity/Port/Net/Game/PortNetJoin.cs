@@ -18,6 +18,15 @@ namespace PortNet
         public static string Problem => Engine == null ? "network not started" : Engine.Problem;
         public static bool UsesTunnel => Engine != null && Engine.Config.PageHost == NetConfig.PageHostTunnel;
         public static string Endpoint => Engine?.Endpoint;
+        public static string RemoteCode => Engine?.RemoteCode;
+        public static bool RemoteMode => Engine != null && Engine.Config.RemoteMode;
+
+        // Switches between LAN joining and the remote code, saved for the next runs.
+        public static void SetRemoteMode(bool on)
+        {
+            PortNetHost.SetRemoteMode(on);
+            DropTexture();
+        }
         public static int SessionCount => Engine == null ? 0 : Engine.SessionCount;
 
         // QR code of JoinUrl: dark modules black, a 4-module white quiet zone, point filtered.

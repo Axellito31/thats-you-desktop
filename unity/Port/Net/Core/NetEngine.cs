@@ -88,6 +88,18 @@ namespace PortNet
         public bool Running => m_running;
         public string Endpoint => m_running ? m_endpoint : null;
         public string JoinUrl => m_running ? m_joinUrl : null;
+
+        // The room code in remote mode ("remote:CODE" endpoint), null on LAN.
+        public string RemoteCode
+        {
+            get
+            {
+                if (!m_running || m_endpoint == null || !m_endpoint.StartsWith("remote:", StringComparison.Ordinal))
+                    return null;
+                string c = m_endpoint.Substring(7);
+                return c.Length == 0 ? null : c;
+            }
+        }
         public NetConfig Config => m_config.Clone();
         public int SessionCount
         {
@@ -137,9 +149,17 @@ namespace PortNet
                 m_transport.Stop();  // an editor domain reload can leave the native side running
                 m_transport.SetLogLevel(m_config.LogLevel);
                 int port = m_config.UdpPort;
-                int rc = m_transport.Start(port, m_config.LanIp, certPath);
-                for (int i = 1; rc == NetCodes.Bind && port > 0 && i <= NetLimits.UdpPortRetries && port + i <= 65535; i++)
-                    rc = m_transport.Start(port + i, m_config.LanIp, certPath);
+                int rc;
+                if (m_config.RemoteMode)
+                {
+                    rc = m_transport.StartRemote(m_config.RemoteTrackers, certPath);
+                }
+                else
+                {
+                    rc = m_transport.Start(port, m_config.LanIp, certPath);
+                    for (int i = 1; rc == NetCodes.Bind && port > 0 && i <= NetLimits.UdpPortRetries && port + i <= 65535; i++)
+                        rc = m_transport.Start(port + i, m_config.LanIp, certPath);
+                }
                 if (rc != NetCodes.Ok)
                 {
                     m_startProblem = StartProblem(rc, port, certPath);
@@ -156,7 +176,7 @@ namespace PortNet
             m_running = true;
             m_endpoint = m_transport.Endpoint;
             RefreshJoinUrl();
-            m_log.Info("listening on " + (m_endpoint ?? "?") + " (udp)");
+            m_log.Info(RemoteCode != null ? "remote code " + RemoteCode : "listening on " + (m_endpoint ?? "?") + " (udp)");
             string p = Problem;
             if (p != null)
                 m_log.Warn(p);

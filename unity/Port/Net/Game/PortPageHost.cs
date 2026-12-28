@@ -75,12 +75,16 @@ namespace PortNet
                 if (st == 1)
                 {
                     string url = Str(s_urlBuf);
-                    if (url != s_url)
+                    // engine.JoinUrl == null after an engine restart (remote_mode toggle):
+                    // re-apply the tunnel address even though it has not changed.
+                    if (url != s_url || engine.JoinUrl == null)
                     {
+                        bool isNew = url != s_url;
                         s_url = url;
                         engine.PageStatus = null;
                         engine.SetPageUrl(url);
-                        PortNetHost.Log.Info("phone page is online through the tunnel");
+                        if (isNew)
+                            PortNetHost.Log.Info("phone page is online through the tunnel");
                     }
                 }
                 else if (st == 0 || st == 2)

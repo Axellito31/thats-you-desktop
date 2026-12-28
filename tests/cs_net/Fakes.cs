@@ -33,6 +33,17 @@ namespace PortNet.Tests
             return rc;
         }
 
+        public int StartRemote(string trackersCsv, string certPath)
+        {
+            int rc = StartResults.Count > 0 ? StartResults.Dequeue() : NetCodes.Ok;
+            Started = rc == NetCodes.Ok;
+            EndpointValue = "remote:" + RemoteCodeValue;
+            Calls.Add("start-remote " + (trackersCsv ?? ""));
+            return rc;
+        }
+
+        public string RemoteCodeValue = "TESTCODE12";
+
         public void Stop()
         {
             StopCount++;

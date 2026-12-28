@@ -63,16 +63,43 @@ namespace PortNet
                     return IwykNative.IWYK_E_INTERNAL;
                 }
                 int rc = IwykNative.iwyk_start(udpPort, IwykNative.Utf8z(lanIp ?? ""), IwykNative.Utf8z(certPath ?? ""));
-                m_started = rc == IwykNative.IWYK_OK;
-                if (!m_started)
-                    m_lastError = ReadLastError() ?? ("iwyk_start failed (" + rc + ")");
-                return rc;
+                return Started(rc, "iwyk_start");
             }
             catch (Exception e) when (IsMissing(e))
             {
                 MarkMissing();
                 return IwykNative.IWYK_E_INTERNAL;
             }
+        }
+
+        public int StartRemote(string trackersCsv, string certPath)
+        {
+            if (m_unavailable)
+                return IwykNative.IWYK_E_INTERNAL;
+            try
+            {
+                int abi = IwykNative.iwyk_abi_version();
+                if (abi != IwykNative.IWYK_ABI_VERSION)
+                {
+                    m_lastError = "iwyknet ABI " + abi + " does not match the expected " + IwykNative.IWYK_ABI_VERSION;
+                    return IwykNative.IWYK_E_INTERNAL;
+                }
+                int rc = IwykNative.iwyk_start_remote(IwykNative.Utf8z(trackersCsv ?? ""), IwykNative.Utf8z(certPath ?? ""));
+                return Started(rc, "iwyk_start_remote");
+            }
+            catch (Exception e) when (IsMissing(e))
+            {
+                MarkMissing();
+                return IwykNative.IWYK_E_INTERNAL;
+            }
+        }
+
+        int Started(int rc, string what)
+        {
+            m_started = rc == IwykNative.IWYK_OK;
+            if (!m_started)
+                m_lastError = ReadLastError() ?? (what + " failed (" + rc + ")");
+            return rc;
         }
 
         public void Stop()

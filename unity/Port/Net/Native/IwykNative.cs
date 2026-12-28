@@ -22,7 +22,7 @@ namespace PortNet
     {
         public const string Lib = "iwyknet";
 
-        public const int IWYK_ABI_VERSION = 1;
+        public const int IWYK_ABI_VERSION = 2;
 
         public const int IWYK_OK = 0;
         public const int IWYK_E_NOT_STARTED = -1;
@@ -72,6 +72,9 @@ namespace PortNet
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int iwyk_start(int udpPort, byte[] lanIp, byte[] certPath);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int iwyk_start_remote(byte[] trackersCsv, byte[] certPath);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int iwyk_stop();

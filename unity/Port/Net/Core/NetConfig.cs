@@ -17,6 +17,8 @@ namespace PortNet
         public const string KeyLanIp = "lan_ip";
         public const string KeyLogLevel = "log_level";
         public const string KeyPageHost = "page_host";
+        public const string KeyRemoteMode = "remote_mode";
+        public const string KeyRemoteTrackers = "remote_trackers";
         public const string PageHostUrl = "url";        // phone_page_url points at a hosted page
         public const string PageHostTunnel = "tunnel";  // the game serves the page through a quick tunnel
 
@@ -25,6 +27,8 @@ namespace PortNet
         public const string EnvLanIp = "IWYK_LAN_IP";
         public const string EnvLogLevel = "IWYK_LOG_LEVEL";
         public const string EnvPageHost = "IWYK_PAGE_HOST";
+        public const string EnvRemoteMode = "IWYK_REMOTE_MODE";
+        public const string EnvRemoteTrackers = "IWYK_REMOTE_TRACKERS";
 
         static readonly string[] LevelNames = { "debug", "info", "warn", "error", "off" };
 
@@ -33,6 +37,8 @@ namespace PortNet
         public string LanIp = "";                       // "" = automatic
         public int LogLevel = NetCodes.LogInfo;
         public string PageHost = PageHostUrl;
+        public bool RemoteMode;                         // join by remote code instead of LAN address
+        public string RemoteTrackers = "";              // "" = the built-in public trackers
 
         // Where the files live (informational: used in problem texts).
         public string GameConfigPath;
@@ -96,6 +102,18 @@ namespace PortNet
                         else
                             warnings?.Add(source + ": " + KeyPageHost + " is not a string, ignored");
                         break;
+                    case KeyRemoteMode:
+                        if (NetJson.TryGetBool(b, v, out bool rm))
+                            RemoteMode = rm;
+                        else
+                            warnings?.Add(source + ": " + KeyRemoteMode + " is not a boolean, ignored");
+                        break;
+                    case KeyRemoteTrackers:
+                        if (NetJson.TryGetString(b, v, out string trackers))
+                            RemoteTrackers = trackers.Trim();
+                        else
+                            warnings?.Add(source + ": " + KeyRemoteTrackers + " is not a string, ignored");
+                        break;
                     case KeyLogLevel:
                         if (NetJson.TryGetString(b, v, out string lvl))
                             SetLevel(lvl, source + " " + KeyLogLevel, warnings);
@@ -130,6 +148,20 @@ namespace PortNet
             s = getEnv(EnvPageHost);
             if (!string.IsNullOrEmpty(s))
                 SetPageHost(s.Trim(), EnvPageHost, warnings);
+            s = getEnv(EnvRemoteMode);
+            if (!string.IsNullOrEmpty(s))
+            {
+                string v = s.Trim().ToLowerInvariant();
+                if (v == "1" || v == "true" || v == "yes" || v == "on")
+                    RemoteMode = true;
+                else if (v == "0" || v == "false" || v == "no" || v == "off")
+                    RemoteMode = false;
+                else
+                    warnings?.Add(EnvRemoteMode + " is not a boolean, ignored");
+            }
+            s = getEnv(EnvRemoteTrackers);
+            if (!string.IsNullOrEmpty(s))
+                RemoteTrackers = s.Trim();
         }
 
         void SetPageHost(string host, string what, ICollection<string> warnings)

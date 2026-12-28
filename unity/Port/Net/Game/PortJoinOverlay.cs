@@ -61,6 +61,11 @@ namespace PortNet
             }
             if (Input.GetKeyDown(KeyCode.J))
                 ForceShow = !ForceShow;
+            if (Input.GetKeyDown(KeyCode.R) && (ForceShow || m_frontEnd))
+            {
+                PortNetJoin.SetRemoteMode(!PortNetJoin.RemoteMode);
+                Debug.Log("[PortNet] join mode: " + (PortNetJoin.RemoteMode ? "remote code" : "local network"));
+            }
             bool fe = FrontEndFlow.s_InFrontend;
             if (fe != m_frontEnd)
                 Debug.Log("[PortNet] join QR " + (fe ? "shown" : "hidden") + " (front end)");
@@ -95,10 +100,14 @@ namespace PortNet
             if (tex != null)
             {
                 GUI.DrawTexture(qrRect, tex, ScaleMode.ScaleToFit);
-                GUI.Label(new Rect(box.x, qrRect.yMax + h * 0.004f, w, h * 0.036f), "Scan to join", m_text);
+                string code = PortNetJoin.RemoteCode;
+                GUI.Label(new Rect(box.x, qrRect.yMax + h * 0.004f, w, h * 0.036f),
+                    code != null ? "Code: " + code : "Scan to join", m_text);
                 int n = PortNetJoin.SessionCount;
                 GUI.Label(new Rect(box.x, qrRect.yMax + h * 0.04f, w, h * 0.045f),
-                    (n == 1 ? "1 phone connected" : n + " phones connected") + "\nJ shows / hides", m_small);
+                    (n == 1 ? "1 phone connected" : n + " phones connected")
+                    + "\n" + (code != null ? "R: use local network" : "R: use a join code")
+                    + "  ·  J: hide", m_small);
             }
             else
             {

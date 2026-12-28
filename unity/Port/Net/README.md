@@ -84,20 +84,32 @@ Notes for that step:
 `iwyk-net.json` (UTF-8 JSON object, unknown keys ignored):
 
 ```json
-{ "phone_page_url": "https://example.invalid/iwyk/", "udp_port": 47000, "lan_ip": "", "log_level": "info" }
+{ "phone_page_url": "https://example.invalid/iwyk/", "udp_port": 47000, "lan_ip": "", "log_level": "info",
+  "remote_mode": false, "remote_trackers": "" }
 ```
 
 Later sources win per key:
 
-1. defaults (`phone_page_url` unset, `udp_port` 47000, `lan_ip` "" = automatic, `log_level` info)
+1. defaults (`phone_page_url` unset, `udp_port` 47000, `lan_ip` "" = automatic, `log_level` info,
+   `remote_mode` false)
 2. `<game dir>/iwyk-net.json`: the folder of the executable on Windows, the project folder in
    the editor, the folder that contains the `.app` on macOS
 3. `<Application.persistentDataPath>/iwyk-net.json` (written by `PortNetJoin.SetPageUrl`)
-4. environment: `IWYK_PAGE_URL`, `IWYK_UDP_PORT`, `IWYK_LAN_IP`, `IWYK_LOG_LEVEL`
+4. environment: `IWYK_PAGE_URL`, `IWYK_UDP_PORT`, `IWYK_LAN_IP`, `IWYK_LOG_LEVEL`,
+   `IWYK_REMOTE_MODE` (1/true/yes/on), `IWYK_REMOTE_TRACKERS`
 
 Invalid values are ignored with a warning (warnings never echo the page URL). An empty
 `phone_page_url` in a file clears it; an empty environment variable is ignored. `udp_port` 0
 means any free port; when the configured port is taken the engine tries the next nine.
+
+### Remote-code mode
+
+`remote_mode: true` replaces the LAN address in the join link by a room code: the overlay shows
+`Code: XXXX…` and the QR is `<page>#r=<code>`. Phones on any network open the page, type the code
+(or scan the QR) and the library rendez-vous through public WebTorrent trackers (`remote_trackers`
+overrides the list, comma-separated ws(s) URLs). The WebRTC data channel then connects directly
+with full ICE and STUN — no account, no port forwarding, no VPN. This is best effort: no TURN
+relay is configured, so symmetric NATs / CGNAT can still refuse the connection.
 
 The DTLS certificate lives in `<Application.persistentDataPath>/iwyknet/dtls.pem` and is
 created on first start; keeping the file keeps the fingerprint stable across runs.
