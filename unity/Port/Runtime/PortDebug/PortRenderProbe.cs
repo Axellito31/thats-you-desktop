@@ -216,8 +216,7 @@ namespace PortDebug
             bool forceForward = Has(args, "-portForceForward");
             bool noShadows = Has(args, "-portNoShadows");
             bool hasNoLightShadows = Has(args, "-portNoLightShadows");
-            if (string.IsNullOrEmpty(dir) && !noEffects && !cameraHdr && !forceForward && !noShadows && !hasNoLightShadows)
-                return;
+            // Always created: F8 toggles the image effects at run time (A/B debugging), no flag needed.
             var go = new GameObject("PortRenderProbe");
             go.hideFlags = HideFlags.HideInHierarchy | HideFlags.DontSave;
             DontDestroyOnLoad(go);
@@ -304,6 +303,8 @@ namespace PortDebug
 
         void Update()
         {
+            if (Input.GetKeyDown(KeyCode.F8))
+                ToggleEffects();
             float now = Time.realtimeSinceStartup;
             for (int i = 0; i < m_PendingEnv.Count; i++)
             {
@@ -333,6 +334,30 @@ namespace PortDebug
                 m_Next = now + k_Interval;
                 Write("timer");
             }
+        }
+
+        // F8: A/B the post effects live — off disables the OnRenderImage behaviours (same rules
+        // as -portNoImageEffects), on puts back the ones this probe switched off.
+        void ToggleEffects()
+        {
+            if (!m_NoEffects)
+            {
+                if (m_Keep.Count == 0 && m_Only == null)
+                    foreach (string n in k_DefaultKeep)
+                        m_Keep.Add(n);
+                m_NoEffects = true;
+                DisableEffects(Camera.allCameras);
+            }
+            else
+            {
+                m_NoEffects = false;
+                foreach (Behaviour mb in m_Disabled)
+                    if (mb != null)
+                        mb.enabled = true;
+                m_Disabled.Clear();
+                m_Kept.Clear();
+            }
+            Debug.Log("[PortObserve] F8: image effects " + (m_NoEffects ? "OFF" : "ON"));
         }
 
         // Every frame, so effects the game adds or re-enables are switched off before they render.

@@ -27,6 +27,10 @@ Keys:
 
 Example: `--keys "8:Return,20:cross,24:down,26:cross@0.3"`.
 
+Live key (always available, no flag needed):
+
+- `F8`: A/B the post effects — first press disables every `OnRenderImage` behaviour that `-portNoImageEffects` would disable (same keep rules), second press re-enables the ones the probe switched off. Logged as `[PortObserve] F8: image effects OFF/ON`.
+
 ## Keyboard map
 
 Always on, with or without `-portKeys` (`Runtime/Input/PortPadKeyboard.cs`, switch off with `PortPad.PortPadKeyboard.Enabled = false`). A key counts as the pad button it is listed under, in every unqualified `Input.GetKey*` call in Assembly-CSharp.
