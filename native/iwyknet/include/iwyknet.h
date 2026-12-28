@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define IWYK_ABI_VERSION 1
+#define IWYK_ABI_VERSION 2
 
 /* results (>= 0 success, sometimes a length) */
 #define IWYK_OK                0
@@ -73,9 +73,10 @@ typedef struct iwyk_event {
 } iwyk_event;             /* 20 bytes, 5 x int32, no padding */
 
 int32_t iwyk_abi_version(void);                                   /* returns IWYK_ABI_VERSION */
-int32_t iwyk_version(uint8_t* out, int32_t cap);                  /* "iwyknet 1.0.0 abi 1 go1.27.4"; returns length */
+int32_t iwyk_version(uint8_t* out, int32_t cap);                  /* "iwyknet 1.0.0 abi 2 go1.27.4"; returns length */
 int32_t iwyk_set_log_level(int32_t level);                        /* valid before start; default INFO */
 int32_t iwyk_start(int32_t udp_port, const char* lan_ip, const char* cert_path);
+int32_t iwyk_start_remote(const char* trackers_csv, const char* cert_path); /* comma-separated ws(s) URLs; empty = defaults */
 int32_t iwyk_stop(void);                                          /* idempotent; OK when not started */
 int32_t iwyk_endpoint(uint8_t* out, int32_t cap);                 /* "192.168.1.23:47000"; returns length */
 int32_t iwyk_join_url(const char* base_url, uint8_t* out, int32_t cap); /* section 2.4; returns length */

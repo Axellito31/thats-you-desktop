@@ -75,6 +75,14 @@ func iwyk_start(port C.int32_t, lanIP *C.char, certPath *C.char) C.int32_t {
 	return C.int32_t(apiStart(int32(port), goStr(lanIP), goStr(certPath)))
 }
 
+//export iwyk_start_remote
+func iwyk_start_remote(trackers *C.char, certPath *C.char) C.int32_t {
+	if certPath == nil {
+		return C.int32_t(errArg("cert_path is NULL"))
+	}
+	return C.int32_t(apiStartRemote(goStr(trackers), goStr(certPath)))
+}
+
 //export iwyk_stop
 func iwyk_stop() C.int32_t { return C.int32_t(apiStop()) }
 

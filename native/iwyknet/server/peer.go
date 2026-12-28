@@ -114,40 +114,9 @@ func (p *peer) start() {
 		}
 	})
 
-	pc.OnConnectionStateChange(func(st webrtc.PeerConnectionState) {
-		s.logf(LogDebug, "%s: connection %s", p.label(), st)
-		switch st {
-		case webrtc.PeerConnectionStateFailed:
-			p.finish(CloseTransport, "connection failed")
-		case webrtc.PeerConnectionStateClosed:
-			p.finish(CloseRemote, "connection closed")
-		}
-	})
-
-	negotiated, id := true, uint16(0)
-	dc, err := pc.CreateDataChannel("game", &webrtc.DataChannelInit{Negotiated: &negotiated, ID: &id})
-	if err != nil {
-		p.fail("data channel", err)
+	if !p.attachPeerConnection(pc) {
 		return
 	}
-	p.mu.Lock()
-	p.dc = dc
-	p.mu.Unlock()
-	dc.OnOpen(func() {
-		p.addTimer(s.cfg.HelloTimeout, func() {
-			if !p.authenticated() {
-				s.logf(LogInfo, "%s: no hello within %v", p.label(), s.cfg.HelloTimeout)
-				p.finish(CloseTransport, "")
-			}
-		})
-	})
-	dc.OnMessage(p.onMessage)
-	dc.OnError(func(err error) {
-		if errors.Is(err, io.ErrShortBuffer) {
-			p.beginClose(CloseProtocol, fmt.Sprintf("frame over %d bytes", maxIncomingSCTP))
-		}
-	})
-	dc.OnClose(func() { p.finish(CloseRemote, "channel closed") })
 
 	// Synthesize the phone's offer from its ufrag. An ICE-lite answerer never
 	// sends checks, so the remote password is unused; the client certificate
@@ -171,6 +140,119 @@ func (p *peer) start() {
 	}
 	if err := pc.SetLocalDescription(ans); err != nil {
 		p.fail("local description", err)
+	}
+}
+
+// attachPeerConnection installs the common connection/data-channel handlers.
+// It returns false after a setup failure (the peer is already finished).
+func (p *peer) attachPeerConnection(pc *webrtc.PeerConnection) bool {
+	s := p.s
+	pc.OnConnectionStateChange(func(st webrtc.PeerConnectionState) {
+		s.logf(LogDebug, "%s: connection %s", p.label(), st)
+		switch st {
+		case webrtc.PeerConnectionStateFailed:
+			p.finish(CloseTransport, "connection failed")
+		case webrtc.PeerConnectionStateClosed:
+			p.finish(CloseRemote, "connection closed")
+		}
+	})
+
+	negotiated, id := true, uint16(0)
+	dc, err := pc.CreateDataChannel("game", &webrtc.DataChannelInit{Negotiated: &negotiated, ID: &id})
+	if err != nil {
+		p.fail("data channel", err)
+		return false
+	}
+	p.mu.Lock()
+	p.dc = dc
+	p.mu.Unlock()
+	dc.OnOpen(func() {
+		p.addTimer(s.cfg.HelloTimeout, func() {
+			if !p.authenticated() {
+				s.logf(LogInfo, "%s: no hello within %v", p.label(), s.cfg.HelloTimeout)
+				p.finish(CloseTransport, "")
+			}
+		})
+	})
+	dc.OnMessage(p.onMessage)
+	dc.OnError(func(err error) {
+		if errors.Is(err, io.ErrShortBuffer) {
+			p.beginClose(CloseProtocol, fmt.Sprintf("frame over %d bytes", maxIncomingSCTP))
+		}
+	})
+	dc.OnClose(func() { p.finish(CloseRemote, "channel closed") })
+	return true
+}
+
+// startRemote answers one tracker-delivered browser offer using normal ICE
+// (host + server-reflexive candidates), then sends the gathered SDP back over
+// the same tracker connection.
+func (p *peer) startRemote(offerSDP string, sendAnswer func(string) error) {
+	s := p.s
+	se := webrtc.SettingEngine{}
+	se.SetLite(false)
+	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
+	se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
+	se.SetIncludeLoopbackCandidate(true)
+	se.SetICETimeouts(5*time.Second, 25*time.Second, 2*time.Second)
+	se.SetSCTPMaxMessageSize(maxIncomingSCTP)
+	se.LoggerFactory = pionLogs{s: s}
+	if err := se.SetAnsweringDTLSRole(webrtc.DTLSRoleServer); err != nil {
+		p.fail("dtls role", err)
+		return
+	}
+	api := webrtc.NewAPI(webrtc.WithSettingEngine(se))
+	pc, err := api.NewPeerConnection(webrtc.Configuration{
+		ICEServers:   s.remote.remoteICEServers(),
+		Certificates: []webrtc.Certificate{s.wcert},
+	})
+	if err != nil {
+		p.fail("peer connection", err)
+		return
+	}
+	p.mu.Lock()
+	p.pc = pc
+	closed := p.state == stClosed
+	p.mu.Unlock()
+	if closed {
+		_ = pc.Close()
+		return
+	}
+	if !p.attachPeerConnection(pc) {
+		return
+	}
+	p.addTimer(s.cfg.StunTimeout, func() {
+		if !p.authenticated() {
+			s.logf(LogInfo, "%s sent no hello in time", p.label())
+			p.finish(CloseTransport, "")
+		}
+	})
+	if err := pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSDP}); err != nil {
+		p.fail("remote description", err)
+		return
+	}
+	ans, err := pc.CreateAnswer(nil)
+	if err != nil {
+		p.fail("answer", err)
+		return
+	}
+	gathered := webrtc.GatheringCompletePromise(pc)
+	if err := pc.SetLocalDescription(ans); err != nil {
+		p.fail("local description", err)
+		return
+	}
+	select {
+	case <-gathered:
+	case <-time.After(6 * time.Second):
+		s.logf(LogWarn, "%s: ICE candidate gathering timed out", p.label())
+	}
+	desc := pc.LocalDescription()
+	if desc == nil || sendAnswer == nil {
+		p.finish(CloseTransport, "no local description")
+		return
+	}
+	if err := sendAnswer(desc.SDP); err != nil {
+		p.fail("tracker answer", err)
 	}
 }
 

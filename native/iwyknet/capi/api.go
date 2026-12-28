@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 
 	"iwyknet/pagehost"
@@ -95,6 +96,34 @@ func apiStart(port int32, lanIP, certPath string) int32 {
 	return server.OK
 }
 
+func apiStartRemote(trackers, certPath string) int32 {
+	gmu.Lock()
+	defer gmu.Unlock()
+	if gsrv != nil {
+		return fail(server.EAlreadyStarted, errors.New("already started; call iwyk_stop first"))
+	}
+	if certPath == "" {
+		return errArg("cert_path is required")
+	}
+	s, err := server.StartRemote(server.Config{
+		CertPath:       certPath,
+		LogLevel:       glevel,
+		RemoteTrackers: csvList(trackers),
+	})
+	if err != nil {
+		return failErr(err)
+	}
+	gsrv = s
+	return server.OK
+}
+
+func csvList(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, ",")
+}
+
 func apiStop() int32 {
 	gmu.Lock()
 	defer gmu.Unlock()
@@ -120,6 +149,9 @@ func apiEndpoint(out []byte) int32 {
 		return rc
 	}
 	ip, port := s.Endpoint()
+	if port == 0 {
+		return writeOut(ip, out) // remote mode: "remote:<code>"
+	}
 	return writeOut(ip+":"+strconv.Itoa(port), out)
 }
 

@@ -72,7 +72,7 @@ func TestHeaderFunctionsAreExported(t *testing.T) {
 	for _, m := range ere.FindAllStringSubmatch(string(src), -1) {
 		ef = append(ef, m[1])
 	}
-	if len(hf) != 17 || !reflect.DeepEqual(hf, ef) {
+	if len(hf) != 18 || !reflect.DeepEqual(hf, ef) {
 		t.Fatalf("header %v\nexports %v", hf, ef)
 	}
 	if cEventSize() != 20 {
@@ -83,7 +83,7 @@ func TestHeaderFunctionsAreExported(t *testing.T) {
 func TestVersionAndLastError(t *testing.T) {
 	buf := make([]byte, 64)
 	n := apiVersion(buf)
-	want := "iwyknet 1.0.0 abi 1 " + runtime.Version()
+	want := "iwyknet 1.0.0 abi 2 " + runtime.Version()
 	if n != int32(len(want)) || string(buf[:n]) != want {
 		t.Fatalf("version %q", buf[:max(n, 0)])
 	}

@@ -30,6 +30,10 @@ type Config struct {
 	QueueMaxBytes   int           // 0 = 64 MiB
 	QueueMaxEvents  int           // 0 = 100000
 	MaxPendingPerIP int           // pending peers per source IP; 0 = 4
+
+	// Remote mode only (StartRemote); empty lists use the package defaults.
+	RemoteTrackers   []string           // public WebSocket tracker URLs
+	RemoteICEServers []webrtc.ICEServer // STUN/TURN servers offered to ICE
 }
 
 // sessionCounter makes session ids unique for the process lifetime.
@@ -57,6 +61,7 @@ type Server struct {
 	sessions map[int32]*peer
 	pending  int
 	pendIP   map[string]int // pending peers per source IP
+	remote   *remoteState
 }
 
 // Start binds the UDP port and starts serving.
@@ -164,14 +169,23 @@ func (s *Server) logf(level int, format string, a ...any) {
 	s.queue.push(Event{Kind: EventLog, Code: int32(level), Data: []byte(fmt.Sprintf(format, a...))}, false)
 }
 
-// Endpoint returns the advertised address and the bound UDP port.
-func (s *Server) Endpoint() (ip string, port int) { return s.ip.String(), s.port }
+// Endpoint returns the advertised address and the bound UDP port. In remote mode
+// the IP string is "remote:<code>" and the port is 0.
+func (s *Server) Endpoint() (ip string, port int) {
+	if s.remote != nil {
+		return "remote:" + s.remote.code, 0
+	}
+	return s.ip.String(), s.port
+}
 
 // Fingerprint returns the SHA-256 fingerprint of the DTLS certificate.
 func (s *Server) Fingerprint() []byte { return s.cert.Fingerprint() }
 
 // JoinURL builds the QR payload (contract 2.4) for base.
 func (s *Server) JoinURL(base string) (string, error) {
+	if s.remote != nil {
+		return BuildRemoteJoinURL(base, s.remote.code)
+	}
 	return BuildJoinURL(base, s.ip.String(), s.port, s.ufrag, s.pwd, s.cert.Fingerprint(), s.token)
 }
 
@@ -276,6 +290,9 @@ func (s *Server) Stop() {
 	}
 	s.mu.Unlock()
 	close(s.done)
+	if s.remote != nil {
+		s.remote.closeAll()
+	}
 
 	var open []*peer
 	for _, p := range all {
@@ -301,7 +318,9 @@ wait:
 			break wait
 		}
 	}
-	_ = s.udp.Close()
+	if s.udp != nil {
+		_ = s.udp.Close()
+	}
 }
 
 func (s *Server) keepalive() {

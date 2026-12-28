@@ -58,8 +58,15 @@ See `include/iwyknet.h` for the exact declarations and codes.
   missing or unparsable, regenerated when it expires within 30 days, valid 10 years. Same file, same
   fingerprint, so phones that saved nothing still verify the QR's fingerprint. New ufrag, pwd and token on
   every start.
-- `iwyk_join_url(base, out, cap)`: `<base>#h=..&p=..&u=..&w=..&f=..&t=..`; base must be http(s), any
-  fragment is removed, at most 3800 bytes (4096 output bytes always suffice).
+- `iwyk_start_remote(trackers_csv, cert_path)`: remote-code mode. No UDP bind and no advertised IP:
+  a 12-character room code is generated, its SHA-1 becomes a WebTorrent `info_hash`, and the library
+  announces on the given public WebSocket trackers (`""` = built-in defaults). Phone offers relayed by
+  the tracker are answered with a full-ICE PeerConnection (STUN: Google + Cloudflare); `iwyk_endpoint`
+  returns `remote:<code>` and `iwyk_join_url` returns `<base>#r=<code>`. Same event contract
+  afterwards; the hello token is the room code. Best effort: restrictive NATs can still fail.
+- `iwyk_join_url(base, out, cap)`: `<base>#h=..&p=..&u=..&w=..&f=..&t=..`, or `<base>#r=<code>` in
+  remote mode; base must be http(s), any fragment is removed, at most 3800 bytes (4096 output bytes
+  always suffice).
 - `iwyk_qr(text, modules, cap, &side)`: level M, no quiet zone, 1 = dark. Works without start.
 - `iwyk_poll(&ev, buf, cap)`: 1 = event, 0 = empty, E_SMALLBUF leaves the event queued (`ev.kind`
   and `ev.len` set). 131072 bytes always suffice.

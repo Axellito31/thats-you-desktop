@@ -7,7 +7,7 @@ import "errors"
 
 // Values mirrored from include/iwyknet.h (a test keeps them in sync).
 const (
-	ABIVersion = 1
+	ABIVersion = 2
 
 	OK                = 0
 	ENotStarted       = -1

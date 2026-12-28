@@ -10,6 +10,33 @@ import (
 
 // BuildJoinURL builds the QR payload of contract 2.4:
 // <base without fragment>#h=..&p=..&u=..&w=..&f=..&t=.. (keys in this order).
+// BuildRemoteJoinURL builds the remote-code QR payload: <base>#r=<code>.
+func BuildRemoteJoinURL(base, code string) (string, error) {
+	if i := strings.IndexByte(base, '#'); i >= 0 {
+		base = base[:i]
+	}
+	if !strings.HasPrefix(base, "https://") && !strings.HasPrefix(base, "http://") {
+		return "", fmt.Errorf("%w: base URL must start with http:// or https://", ErrArg)
+	}
+	if len(base) > maxBaseURL {
+		return "", fmt.Errorf("%w: base URL longer than %d bytes", ErrArg, maxBaseURL)
+	}
+	for i := 0; i < len(base); i++ {
+		if c := base[i]; c <= ' ' || c == 0x7f {
+			return "", fmt.Errorf("%w: base URL contains whitespace or control characters", ErrArg)
+		}
+	}
+	if len(code) < 8 || len(code) > 64 {
+		return "", fmt.Errorf("%w: bad remote code length %d", ErrArg, len(code))
+	}
+	for i := 0; i < len(code); i++ {
+		if c := code[i]; c <= ' ' || c == '&' || c == '#' || c == '%' || c == 0x7f {
+			return "", fmt.Errorf("%w: bad remote code", ErrArg)
+		}
+	}
+	return base + "#r=" + code, nil
+}
+
 func BuildJoinURL(base, ip string, port int, ufrag, pwd string, fingerprint []byte, token string) (string, error) {
 	if i := strings.IndexByte(base, '#'); i >= 0 {
 		base = base[:i]
